@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Shannon — Code Review Checklist</title>
+<meta property="og:title" content="Shannon — Code Review Checklist">
+<meta property="og:description" content="60+ checkpoints pour des code reviews TypeScript/Node.js rigoureuses.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600&family=Geist:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #fcfcfb;
+  --bg2: #f3f3f1;
+  --bg3: #e9e9e6;
+  --card: #ffffff;
+  --border: #e4e4e2;
+  --border2: #d0d0ce;
+  --text: #111110;
+  --text2: #5f5f5c;
+  --text3: #9d9d9a;
+  --mono: 'Geist Mono', monospace;
+  --sans: 'Geist', sans-serif;
+  --shadow: 0 10px 30px rgba(16,16,16,0.08);
+  --r-critical: #dc2626;
+  --r-critical-bg: #fef2f2;
+  --r-critical-border: #fecaca;
+  --r-warning: #d97706;
+  --r-warning-bg: #fffbeb;
+  --r-warning-border: #fde68a;
+  --r-suggestion: #16a34a;
+  --r-suggestion-bg: #f0fdf4;
+  --r-suggestion-border: #bbf7d0;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { font-size: 14px; }
+body {
+  font-family: var(--sans);
+  background:
+    radial-gradient(1200px 600px at 10% -10%, #f7f7f3 0%, transparent 60%),
+    radial-gradient(900px 500px at 110% 10%, #f1f1ee 0%, transparent 60%),
+    var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+}
+
+a, button { font-family: inherit; }
+button { cursor: pointer; }
+button:focus-visible, .item:focus-visible, .sec-hdr:focus-visible {
+  outline: 2px solid #111110;
+  outline-offset: 2px;
+}
+
+/* Layout */
+.app {
+  display: grid;
+  grid-template-columns: 270px 1fr;
+  min-height: 100vh;
+}
+
+/* Sidebar */
+aside {
+  border-right: 1px solid var(--border);
+  background: var(--card);
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  box-shadow: var(--shadow);
+}
+.aside-top {
+  padding: 22px 16px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.brand {
+  display: flex; align-items: center; gap: 8px;
+  margin-bottom: 14px;
+}
+.brand-icon {
+  width: 24px; height: 24px;
+  background: var(--text);
+  border-radius: 6px;
+  display: flex; align-items: center; justify-content: center;
+}
+.brand-icon svg { width: 13px; height: 13px; }
+.brand-name {
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.brand-version {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text3);
+  margin-left: auto;
+}
+
+/* Progress ring + pct */
+.prog-row {
+  display: flex; align-items: center; gap: 10px;
+  margin-bottom: 12px;
+}
+.ring-wrap { position: relative; width: 44px; height: 44px; flex-shrink: 0; }
+.ring-wrap svg { transform: rotate(-90deg); }
+.ring-bg { fill: none; stroke: var(--bg3); stroke-width: 3; }
+.ring-fill {
+  fill: none; stroke: var(--text);
+  stroke-width: 3; stroke-linecap: round;
+  transition: stroke-dashoffset 0.4s cubic-bezier(0.4,0,0.2,1);
+}
+.ring-label {
+  position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--mono); font-size: 9px; font-weight: 600; color: var(--text);
+}
+.prog-info { flex: 1; }
+.prog-done { font-family: var(--mono); font-size: 18px; font-weight: 600; line-height: 1; margin-bottom: 2px; }
+.prog-total { font-size: 11px; color: var(--text2); }
+
+/* Sev counters */
+.sev-counters { display: flex; flex-direction: column; gap: 2px; }
+.sev-row {
+  display: flex; align-items: center; gap: 8px;
+  padding: 6px 8px; border-radius: 6px;
+  font-size: 12px;
+  transition: background 0.1s;
+}
+.sev-row:hover { background: var(--bg2); }
+.sev-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+.sev-row-name { flex: 1; color: var(--text2); }
+.sev-row-count { font-family: var(--mono); font-size: 11px; color: var(--text3); }
+.sev-row-count.has { color: var(--text); font-weight: 500; }
+
+/* Nav sections */
+.aside-nav { flex: 1; overflow-y: auto; padding: 8px 8px; }
+.nav-label { font-family: var(--mono); font-size: 10px; color: var(--text3); text-transform: uppercase; letter-spacing: 0.08em; padding: 4px 8px 6px; }
+.nav-item {
+  display: flex; align-items: center; gap: 8px;
+  padding: 6px 8px; border-radius: 6px;
+  font-size: 12px; color: var(--text2);
+  cursor: pointer; transition: background 0.1s;
+  margin-bottom: 2px;
+}
+.nav-item:hover { background: var(--bg2); color: var(--text); }
+.nav-item.active { background: var(--bg2); color: var(--text); }
+.nav-item-icon { font-size: 12px; width: 16px; text-align: center; }
+.nav-item-prog { font-family: var(--mono); font-size: 10px; color: var(--text3); margin-left: auto; }
+.nav-item-prog.done { color: var(--r-suggestion); }
+
+/* Aside footer */
+.aside-footer { padding: 10px 8px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 6px; }
+.afbtn {
+  font-size: 12px; padding: 8px 10px; border-radius: 6px;
+  border: 1px solid var(--border); background: transparent;
+  color: var(--text2); transition: all 0.12s;
+  text-align: left; width: 100%;
+}
+.afbtn:hover { background: var(--bg2); color: var(--text); border-color: var(--border2); }
+.afbtn.primary {
+  background: var(--text); color: white; border-color: var(--text); font-weight: 500;
+}
+.afbtn.primary:hover { opacity: 0.9; }
+
+/* Main */
+main { display: flex; flex-direction: column; min-height: 100vh; }
+.main-header {
+  border-bottom: 1px solid var(--border);
+  padding: 16px 24px;
+  display: flex; align-items: center; gap: 12px;
+  position: sticky; top: 0; background: var(--bg);
+  z-index: 10;
+}
+.header-title { font-family: var(--mono); font-size: 13px; font-weight: 600; }
+.header-sub { font-size: 12px; color: var(--text2); }
+.header-badges { display: flex; gap: 6px; margin-left: auto; flex-wrap: wrap; }
+.hbadge {
+  font-family: var(--mono); font-size: 10px;
+  padding: 3px 8px; border-radius: 4px; border: 1px solid;
+}
+.hb-c { background: var(--r-critical-bg); border-color: var(--r-critical-border); color: var(--r-critical); }
+.hb-w { background: var(--r-warning-bg); border-color: var(--r-warning-border); color: var(--r-warning); }
+.hb-s { background: var(--r-suggestion-bg); border-color: var(--r-suggestion-border); color: var(--r-suggestion); }
+
+/* Content */
+.content { flex: 1; padding: 18px 24px 60px; max-width: 800px; }
+
+/* Section */
+.section {
+  margin-bottom: 8px; border: 1px solid var(--border);
+  border-radius: 10px; overflow: hidden;
+  background: var(--card);
+  box-shadow: 0 4px 12px rgba(16,16,16,0.04);
+}
+.section:hover { border-color: var(--border2); }
+.sec-hdr {
+  display: flex; align-items: center; gap: 10px;
+  padding: 12px 14px; cursor: pointer;
+  background: var(--bg2); transition: background 0.1s;
+  user-select: none;
+}
+.sec-hdr:hover { background: var(--bg3); }
+.sec-hdr-icon { font-size: 13px; width: 18px; text-align: center; flex-shrink: 0; }
+.sec-hdr-name { font-size: 12px; font-weight: 600; flex: 1; letter-spacing: -0.01em; }
+.sec-hdr-meta {
+  font-family: var(--mono); font-size: 10px; color: var(--text3);
+  background: var(--bg); border: 1px solid var(--border);
+  padding: 2px 7px; border-radius: 20px;
+}
+.sec-hdr-meta.done { background: var(--r-suggestion-bg); border-color: var(--r-suggestion-border); color: var(--r-suggestion); }
+.sec-hdr-chevron { color: var(--text3); font-size: 10px; transition: transform 0.2s; margin-left: 4px; }
+.sec-hdr-chevron.open { transform: rotate(180deg); }
+.sec-items { display: none; }
+.sec-items.open { display: block; }
+
+/* Item */
+.item {
+  display: flex; align-items: flex-start; gap: 10px;
+  padding: 10px 14px; border-top: 1px solid var(--border);
+  cursor: pointer; transition: background 0.08s;
+}
+.item:hover { background: var(--bg2); }
+.item.checked { background: #fafaf9; }
+.cb {
+  width: 15px; height: 15px; min-width: 15px;
+  border: 1px solid var(--border2); border-radius: 3px;
+  display: flex; align-items: center; justify-content: center;
+  margin-top: 2px; transition: all 0.12s; background: white;
+}
+.item.checked .cb { background: var(--text); border-color: var(--text); }
+.cb svg { display: none; }
+.item.checked .cb svg { display: block; }
+.item-text { font-size: 12.5px; line-height: 1.5; flex: 1; color: var(--text); }
+.item-text code {
+  font-family: var(--mono); font-size: 11px;
+  background: var(--bg2); border: 1px solid var(--border);
+  padding: 0px 4px; border-radius: 3px; color: var(--text);
+}
+.item.checked .item-text { color: var(--text3); text-decoration: line-through; }
+.item.checked .item-text code { color: var(--text3); }
+.sev-pill {
+  display: flex; align-items: center; gap: 4px;
+  font-family: var(--mono); font-size: 10px;
+  padding: 2px 7px; border-radius: 3px; border: 1px solid;
+  white-space: nowrap; margin-top: 1px; flex-shrink: 0;
+}
+.sev-pill .d { width: 4px; height: 4px; border-radius: 50%; }
+.sp-c { background: var(--r-critical-bg); border-color: var(--r-critical-border); color: var(--r-critical); }
+.sp-c .d { background: var(--r-critical); }
+.sp-w { background: var(--r-warning-bg); border-color: var(--r-warning-border); color: var(--r-warning); }
+.sp-w .d { background: var(--r-warning); }
+.sp-s { background: var(--r-suggestion-bg); border-color: var(--r-suggestion-border); color: var(--r-suggestion); }
+.sp-s .d { background: var(--r-suggestion); }
+
+/* Verdict */
+.verdict { margin-top: 20px; border-radius: 10px; padding: 16px 20px; border: 1px solid; display: none; }
+.verdict.show { display: block; animation: up 0.2s ease; }
+@keyframes up { from{opacity:0;transform:translateY(4px)} to{opacity:1;transform:none} }
+.verdict-ready { background: var(--r-suggestion-bg); border-color: var(--r-suggestion-border); }
+.verdict-fixes { background: var(--r-warning-bg); border-color: var(--r-warning-border); }
+.verdict-block { background: var(--r-critical-bg); border-color: var(--r-critical-border); }
+.verdict-title { font-family: var(--mono); font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+.verdict-ready .verdict-title { color: var(--r-suggestion); }
+.verdict-fixes .verdict-title { color: var(--r-warning); }
+.verdict-block .verdict-title { color: var(--r-critical); }
+.verdict-sub { font-size: 12px; color: var(--text2); }
+
+/* Footer */
+.content-footer {
+  margin-top: 40px; padding-top: 16px;
+  border-top: 1px solid var(--border);
+  display: flex; justify-content: space-between;
+  font-family: var(--mono); font-size: 10px; color: var(--text3);
+}
+
+@media (max-width: 720px) {
+  .app { grid-template-columns: 1fr; }
+  aside {
+    position: static; height: auto;
+    border-right: none; border-bottom: 1px solid var(--border);
+    box-shadow: none;
+  }
+  .aside-nav { display: none; }
+  .content { padding: 12px 14px 48px; }
+  .sev-pill { display: none; }
+  .main-header { padding: 12px 14px; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+<aside>
+  <div class="aside-top">
+    <div class="brand">
+      <div class="brand-icon">
+        <svg viewBox="0 0 13 13" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <rect x="1" y="1" width="4" height="4" rx="1" fill="white"/>
+          <rect x="8" y="1" width="4" height="4" rx="1" fill="white" opacity="0.5"/>
+          <rect x="1" y="8" width="4" height="4" rx="1" fill="white" opacity="0.5"/>
+          <rect x="8" y="8" width="4" height="4" rx="1" fill="white"/>
+        </svg>
+      </div>
+      <span class="brand-name">shannon</span>
+      <span class="brand-version">v1.0</span>
+    </div>
+
+    <div class="prog-row">
+      <div class="ring-wrap">
+        <svg viewBox="0 0 40 40" width="44" height="44">
+          <circle class="ring-bg" cx="20" cy="20" r="17"/>
+          <circle class="ring-fill" id="ring" cx="20" cy="20" r="17"/>
+        </svg>
+        <div class="ring-label" id="ring-pct">0%</div>
+      </div>
+      <div class="prog-info">
+        <div class="prog-done">
+          <span id="done-n">0</span>
+          <span style="font-size:12px;color:var(--text3);font-weight:400"> / <span id="tot-n">0</span></span>
+        </div>
+        <div class="prog-total">points vérifiés</div>
+      </div>
+    </div>
+
+    <div class="sev-counters">
+      <div class="sev-row">
+        <div class="sev-dot" style="background:var(--r-critical)"></div>
+        <span class="sev-row-name">Critical</span>
+        <span class="sev-row-count has" id="sc">—</span>
+      </div>
+      <div class="sev-row">
+        <div class="sev-dot" style="background:var(--r-warning)"></div>
+        <span class="sev-row-name">Warning</span>
+        <span class="sev-row-count" id="sw">—</span>
+      </div>
+      <div class="sev-row">
+        <div class="sev-dot" style="background:var(--r-suggestion)"></div>
+        <span class="sev-row-name">Suggestion</span>
+        <span class="sev-row-count" id="ss">—</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="aside-nav">
+    <div class="nav-label">Sections</div>
+    <div id="nav-root"></div>
+  </div>
+
+  <div class="aside-footer">
+    <button class="afbtn" type="button" onclick="toggleAll(false)">Tout décocher</button>
+    <button class="afbtn" type="button" onclick="toggleAll(true)">Tout cocher</button>
+    <button class="afbtn primary" type="button" onclick="showVerdict()">Générer le verdict →</button>
+  </div>
+</aside>
+
+<main>
+  <div class="main-header">
+    <div>
+      <div class="header-title">code-review-checklist.md</div>
+      <div class="header-sub">TypeScript / Node.js · 10 catégories</div>
+    </div>
+    <div class="header-badges">
+      <span class="hbadge hb-c" id="hb-c">— critical</span>
+      <span class="hbadge hb-w" id="hb-w">— warning</span>
+      <span class="hbadge hb-s" id="hb-s">— suggestion</span>
+    </div>
+  </div>
+
+  <div class="content">
+    <div id="root"></div>
+    <div class="verdict" id="verdict"></div>
+    <div class="content-footer">
+      <span>shannon · code review guide</span>
+      <span>partagé librement</span>
+    </div>
+  </div>
+</main>
+
+</div>
+
+<script>
+const SECTIONS = [
+  { n: "Error Handling", i: "⚡", items: [
+    { t: "Toutes les erreurs utilisent <code>PentestError</code>", s: "c" },
+    { t: "Type d'erreur approprié (<code>config</code>, <code>network</code>, etc.)", s: "c" },
+    { t: "Retryable flag correct", s: "c" },
+    { t: "Contexte avec info debug", s: "c" },
+    { t: "Jamais ignorer les erreurs silencieusement", s: "c" },
+    { t: "Utilisation de <code>ErrorCode</code> enum", s: "c" },
+    { t: "Services retournent <code>Result&lt;T,E&gt;</code>", s: "c" }
+  ]},
+  { n: "Audit & Concurrency", i: "🔒", items: [
+    { t: "Mutex pour opérations parallèles", s: "c" },
+    { t: "Reload avant modification", s: "c" },
+    { t: "Atomic writes pour <code>session.json</code>", s: "c" },
+    { t: "Drain streams avant log", s: "c" },
+    { t: "Semaphore release dans <code>finally</code>", s: "c" }
+  ]},
+  { n: "Claude SDK", i: "🤖", items: [
+    { t: "MCP server config (<code>--isolated</code>, <code>--user-data-dir</code>)", s: "c" },
+    { t: "Interpolation de variables <code>{{VARIABLE}}</code>", s: "c" },
+    { t: "Turn counting correct", s: "c" },
+    { t: "Cost tracking même en échec", s: "c" },
+    { t: "Détection erreurs API (<code>session limit reached</code>)", s: "c" }
+  ]},
+  { n: "Configuration & Validation", i: "🛡️", items: [
+    { t: "<code>FAILSAFE_SCHEMA</code> pour YAML", s: "c" },
+    { t: "Détection patterns dangereux (path traversal, HTML injection)", s: "c" },
+    { t: "Pas de règles conflictuelles", s: "c" },
+    { t: "Pas de doublons <code>type:url_path</code>", s: "c" },
+    { t: "Validation JSON Schema avant utilisation", s: "c" }
+  ]},
+  { n: "Services & DI Container", i: "📦", items: [
+    { t: "Logique métier dans services, pas activités", s: "c" },
+    { t: "Services acceptent <code>ActivityLogger</code>", s: "c" },
+    { t: "<code>Result&lt;T, PentestError&gt;</code> pour opérations faillibles", s: "c" },
+    { t: "Lifecycle container correct", s: "c" },
+    { t: "AuditSession passé par agent", s: "c" }
+  ]},
+  { n: "Session & Agent Management", i: "🧩", items: [
+    { t: "Dépendances respectées pour agents", s: "c" },
+    { t: "Queue validation avant exploitation", s: "c" },
+    { t: "Git checkpoint avant agent", s: "c" },
+    { t: "Git rollback sur retry", s: "c" },
+    { t: "Vérification des prérequis agents", s: "c" }
+  ]},
+  { n: "Parallel Execution", i: "⚙️", items: [
+    { t: "<code>Promise.allSettled</code> pour agents", s: "c" },
+    { t: "Staggered startup 2s", s: "c" },
+    { t: "Retry individuel pour chaque agent", s: "c" },
+    { t: "Agrégation correcte des résultats", s: "c" }
+  ]},
+  { n: "TypeScript Safety", i: "🔷", items: [
+    { t: "Pas de double casting", s: "w" },
+    { t: "Valider JSON avant cast", s: "w" },
+    { t: "Préférer type guards", s: "w" },
+    { t: "Null checks explicites", s: "w" },
+    { t: "Nullish coalescing / optional chaining", s: "w" },
+    { t: "Imports types / pas de <code>any</code> implicite / <code>readonly</code>", s: "w" }
+  ]},
+  { n: "Security Review", i: "🔐", items: [
+    { t: "Pas de credentials dans logs", s: "c" },
+    { t: "Config file size ≤ 1MB", s: "c" },
+    { t: "Shell safe / arguments échappés", s: "c" },
+    { t: "YAML safe parsing", s: "c" },
+    { t: "Pas d'<code>eval</code> / <code>Function</code>", s: "c" },
+    { t: "Input validation aux frontières", s: "c" }
+  ]},
+  { n: "Anti-patterns", i: "⚠️", items: [
+    { t: "Catch + rethrow sans contexte", s: "w" },
+    { t: "Silent failures session loading", s: "w" },
+    { t: "Duplicate retry logic", s: "w" },
+    { t: "Hardcoded error message matching", s: "w" },
+    { t: "Missing timeout sur Git/API", s: "w" },
+    { t: "<code>console.log</code> dans services", s: "w" },
+    { t: "Temporal imports dans services", s: "w" },
+    { t: "Dead code / over-engineering / commentaires inutiles", s: "s" },
+    { t: "Consistent file naming (kebab-case)", s: "s" }
+  ]}
+];
+
+const SEV = {
+  c: { l: "critical", c: "sp-c" },
+  w: { l: "warning", c: "sp-w" },
+  s: { l: "suggestion", c: "sp-s" }
+};
+
+const st = {};
+let total = 0;
+
+SECTIONS.forEach((s, si) => s.items.forEach((_, ii) => {
+  st[`${si}-${ii}`] = false;
+  total++;
+}));
+document.getElementById("tot-n").textContent = total;
+
+function build() {
+  const root = document.getElementById("root");
+  const nav = document.getElementById("nav-root");
+  root.innerHTML = "";
+  nav.innerHTML = "";
+
+  SECTIONS.forEach((sec, si) => {
+    const done = sec.items.filter((_, ii) => st[`${si}-${ii}`]).length;
+    const t = sec.items.length;
+
+    const ni = document.createElement("div");
+    ni.className = "nav-item";
+    ni.id = `ni-${si}`;
+    ni.innerHTML = `<span class="nav-item-icon">${sec.i}</span><span>${sec.n}</span><span class="nav-item-prog ${done===t ? "done" : ""}" id="np-${si}">${done}/${t}</span>`;
+    ni.onclick = () => document.getElementById(`sec-${si}`).scrollIntoView({ behavior: "smooth", block: "start" });
+    nav.appendChild(ni);
+
+    const el = document.createElement("div");
+    el.className = "section";
+    el.id = `sec-${si}`;
+
+    const hdr = document.createElement("div");
+    hdr.className = "sec-hdr";
+    hdr.innerHTML = `<span class="sec-hdr-icon">${sec.i}</span><span class="sec-hdr-name">${sec.n}</span><span class="sec-hdr-meta ${done===t ? "done" : ""}" id="sm-${si}">${done}/${t}</span><span class="sec-hdr-chevron open" id="ch-${si}">▾</span>`;
+    hdr.onclick = () => {
+      document.getElementById(`si-${si}`).classList.toggle("open");
+      document.getElementById(`ch-${si}`).classList.toggle("open");
+    };
+
+    const items = document.createElement("div");
+    items.className = "sec-items open";
+    items.id = `si-${si}`;
+
+    sec.items.forEach((item, ii) => {
+      const k = `${si}-${ii}`;
+      const row = document.createElement("div");
+      row.className = "item" + (st[k] ? " checked" : "");
+      row.id = `item-${k}`;
+      row.innerHTML = `<div class="cb"><svg width="9" height="7" viewBox="0 0 9 7" fill="none"><polyline points="1,3.5 3.5,6 8,1" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="item-text">${item.t}</span><div class="sev-pill ${SEV[item.s].c}"><div class="d"></div>${SEV[item.s].l}</div>`;
+      row.onclick = () => toggle(k, si);
+      items.appendChild(row);
+    });
+
+    el.appendChild(hdr);
+    el.appendChild(items);
+    root.appendChild(el);
+  });
+
+  updateStats();
+}
+
+function toggle(k, si) {
+  st[k] = !st[k];
+  document.getElementById(`item-${k}`).classList.toggle("checked", st[k]);
+
+  const done = SECTIONS[si].items.filter((_, ii) => st[`${si}-${ii}`]).length;
+  const t = SECTIONS[si].items.length;
+
+  const m = document.getElementById(`sm-${si}`);
+  m.textContent = `${done}/${t}`;
+  m.className = "sec-hdr-meta" + (done === t ? " done" : "");
+
+  const np = document.getElementById(`np-${si}`);
+  np.textContent = `${done}/${t}`;
+  np.className = "nav-item-prog" + (done === t ? " done" : "");
+
+  updateStats();
+  document.getElementById("verdict").classList.remove("show");
+}
+
+function updateStats() {
+  let done = 0, c = 0, w = 0, s = 0;
+  SECTIONS.forEach((sec, si) => sec.items.forEach((item, ii) => {
+    const k = `${si}-${ii}`;
+    if (st[k]) done++;
+    else if (item.s === "c") c++;
+    else if (item.s === "w") w++;
+    else s++;
+  }));
+
+  const pct = Math.round(done / total * 100);
+  const circ = 2 * Math.PI * 17;
+  const ring = document.getElementById("ring");
+  ring.style.strokeDasharray = circ.toFixed(2);
+  ring.style.strokeDashoffset = (circ - (circ * pct / 100)).toFixed(2);
+
+  document.getElementById("ring-pct").textContent = pct + "%";
+  document.getElementById("done-n").textContent = done;
+
+  const sc = document.getElementById("sc");
+  sc.textContent = c;
+  sc.className = "sev-row-count" + (c > 0 ? " has" : "");
+
+  const sw = document.getElementById("sw");
+  sw.textContent = w;
+  sw.className = "sev-row-count" + (w > 0 ? " has" : "");
+
+  document.getElementById("ss").textContent = s;
+
+  document.getElementById("hb-c").textContent = c + " critical";
+  document.getElementById("hb-w").textContent = w + " warning";
+  document.getElementById("hb-s").textContent = s + " suggestion";
+}
+
+function toggleAll(val) {
+  Object.keys(st).forEach(k => st[k] = val);
+  document.getElementById("verdict").classList.remove("show");
+  build();
+}
+
+function showVerdict() {
+  let c = 0, w = 0;
+  SECTIONS.forEach((sec, si) => sec.items.forEach((item, ii) => {
+    if (!st[`${si}-${ii}`]) {
+      if (item.s === "c") c++;
+      else if (item.s === "w") w++;
+    }
+  }));
+
+  const el = document.getElementById("verdict");
+  el.className = "verdict show";
+
+  if (c === 0 && w === 0) {
+    el.classList.add("verdict-ready");
+    el.innerHTML = `<div class="verdict-title">✓ ready to commit</div><div class="verdict-sub">Tous les ${total} points sont vérifiés. La PR peut être mergée.</div>`;
+  } else if (c === 0) {
+    el.classList.add("verdict-fixes");
+    el.innerHTML = `<div class="verdict-title">⚠ needs discussion</div><div class="verdict-sub">${w} warning${w > 1 ? "s" : ""} restant${w > 1 ? "s" : ""}. Aucun bloquant critique.</div>`;
+  } else {
+    el.classList.add("verdict-block");
+    el.innerHTML = `<div class="verdict-title">✗ needs fixes</div><div class="verdict-sub">${c} point${c > 1 ? "s" : ""} critical non résolus. Merge bloqué.</div>`;
+  }
+
+  el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+build();
+</script>
+</body>
+</html>
